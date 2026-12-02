@@ -1734,6 +1734,30 @@ const ABOUT_TEXT = [
   "\u{1F4B3} Pay securely by card, bank transfer or USSD.",
 ].join("\n")
 
+// Customers asking what WasteCore is, or whether it really collects waste
+// ("do you really do waste disposal?", "is this legit?", "what do you
+// do?"), get the About WasteCore info instead of a menu they didn't ask for.
+const WASTE_WORDS = "(waste|refuse|dirt|trash|rubbish|garbage|disposal|dispose|pickups?|pick ?ups?|collection|evacuat\\w*)"
+const ABOUT_INTENT_RES = [
+  new RegExp(`\\b(do|does|can|una|you)\\b.*\\b(really|actually|truly|truely|sure|for real)\\b.*${WASTE_WORDS}`),
+  new RegExp(`\\b(do|does|can)\\s+(you|una|u|wastecore|this|ur|your)\\b.*\\b(do|handle|offer|carry|collect|pick|dispose|evacuate|remove|clear)\\b.*${WASTE_WORDS}`),
+  /\b(is|are)\s+(this|you|u|una|wastecore|it)\b.*\b(real|legit|legitimate|genuine|scam|fake|serious|true)\b/,
+  /\b(what|wetin)\b.*\b(do|does|is)\b.*\b(you|u|una|wastecore|this|this business|this company)\b.*\b(do|offer|about|for)\b/,
+  /\b(what|who)\s+(is|are)\s+(wastecore|waste core|you|u|una)\b/,
+  /\bwetin\b.*\b(una|you|u|wastecore)\b.*\bdo\b/,
+  /\b(tell me|more|know)\b.*\babout\s+(wastecore|waste core|you|your (service|services|company|business))\b/,
+  /\bhow\s+(does|do)\s+(this|it|wastecore|you|u|una)\b.*\bwork\b/,
+  /^(about|about (wastecore|waste core|you|us)|about wastecore\??)[\s.?!]*$/,
+]
+// Steps where customers type free text that could look like a question.
+const FREE_TEXT_STEPS = new Set(["support_describe", "rating_comment", "business_name", "household_name",
+  "pickup_address", "upgrade_address", "bags_address", "pickup_address_details", "upgrade_address_details", "bags_address_details", "pickup_waste"])
+function isAboutQuestion(msg, step) {
+  if (!msg || /^\d+$/.test(msg) || FREE_TEXT_STEPS.has(step)) return false
+  return ABOUT_INTENT_RES.some((re) => re.test(msg))
+}
+const DOUBT_RE = /\b(really|actually|truly|real|legit|legitimate|genuine|scam|fake|serious|true|sure)\b/
+
 const ABOUT_CAPTIONS = {
   "1-flyer.jpg": "Reliable, on-time, affordable waste pickup for homes and businesses in Yenagoa.",
   "2-how-it-works.mp4": "How WasteCore works: book, pay and get your waste picked up, all on WhatsApp.",
@@ -3371,6 +3395,14 @@ nextApp.prepare().then(() => {
         })
         await send("Thank you for telling us. Our team will look into it and may contact you.")
         await sessionsRef.delete().catch(() => {})
+        return
+      }
+
+      // ── "What is WasteCore? Do you really do waste disposal?" ───────────
+      if (isAboutQuestion(msg, session.step)) {
+        if (DOUBT_RE.test(msg)) await send("Yes! \u2705 WasteCore really does collect and dispose of waste for homes and businesses in Yenagoa. Here's how it works \u{1F447}")
+        await sendAbout()
+        await sessionsRef.set(session)
         return
       }
 

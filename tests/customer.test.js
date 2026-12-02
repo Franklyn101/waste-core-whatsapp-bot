@@ -84,3 +84,27 @@ test("My Bookings lists a pickup and cancels it", async () => {
   assert.equal(bot.store["pickupRequests/mine"].status, "cancelled")
   assert.equal(bot.store["pickupRequests/mine"].cancelledBy, "customer")
 })
+
+test("asking whether we really do waste disposal shows About WasteCore", async () => {
+  const phone = "2348100000090"
+  const reply = await bot.say(phone, "Do you really do waste disposal?")
+  assert.match(reply, /Yes! .*really does collect and dispose of waste/)
+  assert.match(reply, /About WasteCore/)
+  assert.match(reply, /Ready to book/)
+  // The menu that follows still works.
+  assert.match(await bot.say(phone, "2"), /full name/)
+})
+
+test("'what do you do?' shows About WasteCore without the 'Yes!'", async () => {
+  const reply = await bot.say("2348100000091", "what does wastecore do")
+  assert.match(reply, /About WasteCore/)
+  assert.doesNotMatch(reply, /Yes! /)
+})
+
+test("an address that mentions waste is not treated as a question", async () => {
+  const phone = "2348100000092"
+  await bot.say(phone, "hi")
+  await bot.say(phone, "2")
+  await bot.say(phone, "Tari")
+  assert.match(await bot.say(phone, "Is it real close to the waste dump, Okaka"), /How many bags/)
+})
